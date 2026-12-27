@@ -217,6 +217,23 @@ export interface ClaimDetailResponse {
     };
   };
   intimation_letter: string;
+  reconciliation: {
+    documents_scanned: number;
+    structured_docs_parsed: number;
+    match_count: number;
+    mismatch_count: number;
+    warning_count: number;
+    rows: Array<{
+      field: string;
+      key: string;
+      status: "MATCH" | "MISMATCH" | "WARNING" | "MISSING";
+      claim_value: string;
+      sources: Array<{ source: string; doc_type: string; value: string }>;
+      note: string;
+    }>;
+    warnings: Array<{ severity: string; title: string; detail: string }>;
+    portal_autofill_fields: Array<{ label: string; value: string }>;
+  };
   intelligence: {
     gaps: {
       total_requirements: number;
@@ -282,6 +299,13 @@ export interface WeatherResult {
   max_temp_c?: number | null;
   location?: string;
   date?: string;
+  series?: Array<{
+    date: string;
+    precipitation_mm: number;
+    max_wind_kmh: number;
+    max_temp_c: number;
+    is_incident_date: boolean;
+  }>;
   summary: string;
   disclaimer: string;
 }

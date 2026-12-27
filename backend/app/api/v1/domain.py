@@ -16,6 +16,7 @@ from app.intelligence.engine import (
     detect_evidence_gaps,
     evaluate_eligibility,
 )
+from app.intelligence.reconciliation import build_reconciliation_report
 from app.intelligence.schemes import generate_intimation_letter, identify_scheme_guide, infer_loss_category
 from app.services.lifecycle import InvalidTransitionError, log_audit_event, transition_claim_status
 from app.services.pdf_report import build_claim_readiness_pdf
@@ -424,7 +425,7 @@ def get_claim_detail(claim_id: str, user: CurrentUser, settings: SettingsDep) ->
         if policy:
             policy["extracted_conditions"] = from_json(policy.get("extracted_conditions"), {})
         docs = [dict(r) for r in conn.execute(
-            "SELECT id, original_filename, mime_type, file_size_bytes, document_type, extraction_status, extraction_method, extraction_confidence, description, gps_latitude, gps_longitude, gps_consent, is_duplicate, created_at FROM documents WHERE claim_id = ? ORDER BY created_at DESC",
+            "SELECT id, original_filename, mime_type, file_size_bytes, document_type, extraction_status, extraction_method, extraction_confidence, extracted_text, description, gps_latitude, gps_longitude, gps_consent, is_duplicate, created_at FROM documents WHERE claim_id = ? ORDER BY created_at DESC",
             (claim_id,),
         ).fetchall()]
         evidence = [dict(r) for r in conn.execute("SELECT * FROM evidence_items WHERE claim_id = ? ORDER BY extracted_at DESC", (claim_id,)).fetchall()]
@@ -441,12 +442,15 @@ def get_claim_detail(claim_id: str, user: CurrentUser, settings: SettingsDep) ->
         guide = identify_scheme_guide(policy, claim)
         intimation_letter = generate_intimation_letter(user.get("profile") or {}, farm, policy, claim, guide)
         timeline = _build_timeline(claim, docs, audit, runs, reminders)
+        reconciliation = build_reconciliation_report(claim, user.get("profile") or {}, farm, policy, docs)
+        # Strip raw extracted_text from response list to keep payload crisp
+        safe_docs = [{k: v for k, v in d.items() if k != "extracted_text"} for d in docs]
 
     return {
         "claim": claim,
         "farm": farm,
         "policy": policy,
-        "documents": docs,
+        "documents": safe_docs,
         "evidence_items": evidence,
         "tasks": tasks,
         "reminders": reminders,
@@ -454,6 +458,7 @@ def get_claim_detail(claim_id: str, user: CurrentUser, settings: SettingsDep) ->
         "timeline": timeline,
         "scheme_guide": guide,
         "intimation_letter": intimation_letter,
+        "reconciliation": reconciliation,
         "intelligence": {
             "gaps": gaps,
             "contradictions": contras,
@@ -478,6 +483,7 @@ def download_claim_report_pdf(claim_id: str, user: CurrentUser, settings: Settin
         guide=detail["scheme_guide"],
         timeline=detail["timeline"],
         intimation_letter=detail["intimation_letter"],
+        reconciliation=detail["reconciliation"],
     )
     filename = f"ClaimSaathi_Report_{detail['claim']['claim_reference']}.pdf"
     return Response(

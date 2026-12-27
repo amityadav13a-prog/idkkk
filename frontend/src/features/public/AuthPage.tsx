@@ -1,4 +1,4 @@
-import { Sprout } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Sprout } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/app/AuthContext";
@@ -25,54 +25,72 @@ export function AuthPage() {
     try {
       const res =
         mode === "register"
-          ? await claimApi.register({ full_name: fullName, email, password, preferred_language: language })
+          ? await claimApi.register({
+              full_name: fullName,
+              email,
+              password,
+              preferred_language: language,
+            })
           : await claimApi.login({ email, password });
       setSession(res.access_token, res.user);
       navigate("/app");
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(msg || "Authentication failed. Check backend server and credentials.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDemo = async () => {
-    setError("");
-    setLoading(true);
-    try {
-      const res = await claimApi.demoLogin();
-      setSession(res.access_token, res.user);
-      navigate("/app");
-    } catch {
-      setError("Could not start demo session.");
+      setError(msg || "Authentication failed. Please check your email and password.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#f5f6f2] px-4 py-12">
-      <Link to="/" className="mb-6 flex items-center gap-2.5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-700 text-white">
-          <Sprout className="h-5 w-5" />
-        </div>
-        <span className="text-xl font-bold text-slate-900">ClaimSaathi</span>
-      </Link>
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      <div className="mb-6 flex w-full max-w-md items-center justify-between">
+        <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-brand-800">
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Home</span>
+        </Link>
+        <Link to="/" className="flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-700 text-amber-300 shadow-sm">
+            <Sprout className="h-5 w-5" />
+          </div>
+          <span className="text-lg font-extrabold tracking-tight text-brand-900">ClaimSaathi</span>
+        </Link>
+      </div>
 
-      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-7 shadow-xs">
-        <div className="mb-6 flex rounded-lg bg-stone-100 p-1 text-sm font-medium">
+      <div className="card-elevated w-full max-w-md p-7">
+        <div className="mb-5 text-center">
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            {mode === "register" ? "Create Farmer Account" : "Sign In to ClaimSaathi"}
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            {mode === "register"
+              ? "Your claims, uploaded documents, and reports stay private to your account."
+              : "Access your claims, uploaded documents, deadlines, and PDF reports."}
+          </p>
+        </div>
+
+        <div className="mb-6 flex rounded-xl bg-stone-100 p-1 text-sm font-bold">
           <button
             type="button"
-            onClick={() => setMode("login")}
-            className={`flex-1 rounded-md py-1.5 ${mode === "login" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
+            onClick={() => {
+              setMode("login");
+              setError("");
+            }}
+            className={`flex-1 rounded-lg py-2 transition ${
+              mode === "login" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
+            }`}
           >
             Sign In
           </button>
           <button
             type="button"
-            onClick={() => setMode("register")}
-            className={`flex-1 rounded-md py-1.5 ${mode === "register" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
+            onClick={() => {
+              setMode("register");
+              setError("");
+            }}
+            className={`flex-1 rounded-lg py-2 transition ${
+              mode === "register" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
+            }`}
           >
             Register
           </button>
@@ -82,7 +100,7 @@ export function AuthPage() {
           {mode === "register" ? (
             <>
               <div>
-                <label htmlFor="full-name" className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="full-name" className="block text-xs font-bold text-slate-700">
                   Full Name / पूरा नाम
                 </label>
                 <input
@@ -90,19 +108,19 @@ export function AuthPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-brand-700 focus:outline-none"
-                  placeholder="Ramesh Kumar"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-700 focus:outline-none"
+                  placeholder="Enter your full name"
                 />
               </div>
               <div>
-                <label htmlFor="pref-lang" className="block text-xs font-semibold text-slate-700">
-                  Preferred Language
+                <label htmlFor="pref-lang" className="block text-xs font-bold text-slate-700">
+                  Preferred Language / भाषा
                 </label>
                 <select
                   id="pref-lang"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value as "en" | "hi")}
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-brand-700 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-700 focus:outline-none"
                 >
                   <option value="en">English</option>
                   <option value="hi">हिंदी (Hindi)</option>
@@ -112,7 +130,7 @@ export function AuthPage() {
           ) : null}
 
           <div>
-            <label htmlFor="email" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="email" className="block text-xs font-bold text-slate-700">
               Email Address
             </label>
             <input
@@ -121,13 +139,13 @@ export function AuthPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-brand-700 focus:outline-none"
-              placeholder="farmer@example.com"
+              className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-700 focus:outline-none"
+              placeholder="you@example.com"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="password" className="block text-xs font-bold text-slate-700">
               Password
             </label>
             <input
@@ -137,38 +155,32 @@ export function AuthPage() {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-brand-700 focus:outline-none"
-              placeholder="••••••••"
+              className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-700 focus:outline-none"
+              placeholder="Minimum 6 characters"
             />
           </div>
 
           {error ? (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{error}</p>
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
+              {error}
+            </p>
           ) : null}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-brand-700 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
+            className="w-full rounded-xl bg-brand-700 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60"
           >
-            {loading ? "Please wait…" : mode === "register" ? "Create Farmer Account" : "Sign In"}
+            {loading ? "Please wait…" : mode === "register" ? "Create Account & Open Dashboard" : "Sign In"}
           </button>
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-          <div className="h-px flex-1 bg-stone-200" />
-          <span>OR</span>
-          <div className="h-px flex-1 bg-stone-200" />
+        <div className="mt-5 flex items-start gap-2 rounded-xl bg-[#fafaf6] p-3 text-[11px] text-slate-600">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
+          <p>
+            Passwords are encrypted with salted PBKDF2 hashing. Each farmer account sees only its own farms, documents, and claims.
+          </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => void handleDemo()}
-          disabled={loading}
-          className="w-full rounded-lg border border-amber-300 bg-amber-50 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
-        >
-          Instant Demo Login (Synthetic Data)
-        </button>
       </div>
     </div>
   );

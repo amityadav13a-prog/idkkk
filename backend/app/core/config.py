@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # Local authentication token signing secret (never hardcode in prod)
     session_secret: SecretStr | None = None
     session_ttl_hours: int = Field(default=24, ge=1, le=168)
+    # Disabled by default for clean deploy: visitors must register or sign in.
+    allow_demo_login: bool = False
 
     # Local SQLite database path (works offline A-Z; Supabase migration ready)
     database_path: str = "./claimsaathi.db"

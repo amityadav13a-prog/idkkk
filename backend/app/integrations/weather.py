@@ -5,7 +5,7 @@ It NEVER independently proves damage to an individual farmer's field.
 """
 
 from abc import ABC, abstractmethod
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -80,16 +80,19 @@ class OpenMeteoWeatherProvider(WeatherProvider):
                 "disclaimer": disclaimer,
             }
 
+        # Pull a 7-day window (±3 days) capped at yesterday/today so the chart shows real context!
+        start_dt = event_dt - timedelta(days=3)
+        end_dt = min(event_dt + timedelta(days=3), date.today())
         params = {
             "latitude": lat,
             "longitude": lon,
-            "daily": "precipitation_sum,rain_sum,wind_speed_10m_max,temperature_2m_max",
-            "start_date": event_dt.isoformat(),
-            "end_date": event_dt.isoformat(),
+            "daily": "precipitation_sum,wind_speed_10m_max,temperature_2m_max",
+            "start_date": start_dt.isoformat(),
+            "end_date": end_dt.isoformat(),
             "timezone": "Asia/Kolkata",
         }
         try:
-            with httpx.Client(timeout=6.0) as client:
+            with httpx.Client(timeout=8.0) as client:
                 resp = client.get("https://archive-api.open-meteo.com/v1/archive", params=params)
                 if resp.status_code != 200:
                     return {
@@ -100,9 +103,24 @@ class OpenMeteoWeatherProvider(WeatherProvider):
                         "disclaimer": disclaimer,
                     }
                 daily = resp.json().get("daily", {})
-                precip = (daily.get("precipitation_sum") or [None])[0]
-                wind = (daily.get("wind_speed_10m_max") or [None])[0]
-                temp_max = (daily.get("temperature_2m_max") or [None])[0]
+                dates = daily.get("time") or []
+                precips = daily.get("precipitation_sum") or []
+                winds = daily.get("wind_speed_10m_max") or []
+                temps = daily.get("temperature_2m_max") or []
+                series = [
+                    {
+                        "date": dates[i],
+                        "precipitation_mm": precips[i] if i < len(precips) and precips[i] is not None else 0,
+                        "max_wind_kmh": winds[i] if i < len(winds) and winds[i] is not None else 0,
+                        "max_temp_c": temps[i] if i < len(temps) and temps[i] is not None else 0,
+                        "is_incident_date": dates[i] == event_dt.isoformat(),
+                    }
+                    for i in range(len(dates))
+                ]
+                incident_row = next((s for s in series if s["is_incident_date"]), series[0] if series else None)
+                precip = incident_row["precipitation_mm"] if incident_row else None
+                wind = incident_row["max_wind_kmh"] if incident_row else None
+                temp_max = incident_row["max_temp_c"] if incident_row else None
                 significant_rain = isinstance(precip, (int, float)) and precip >= 15.0
                 return {
                     "provider": "open_meteo",
@@ -113,9 +131,10 @@ class OpenMeteoWeatherProvider(WeatherProvider):
                     "precipitation_mm": precip,
                     "max_wind_kmh": wind,
                     "max_temp_c": temp_max,
+                    "series": series,
                     "summary": (
                         f"Open-Meteo historical data for {district} on {event_dt.isoformat()}: "
-                        f"precipitation={precip} mm, max wind={wind} km/h."
+                        f"precipitation={precip} mm, max wind={wind} km/h ({len(series)}-day series retrieved)."
                     ),
                     "disclaimer": disclaimer,
                 }

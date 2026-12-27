@@ -31,6 +31,14 @@ def _understand_intent(objective: str, claim_status: str) -> dict[str, Any]:
     )
     if claim_status == "REJECTED" or any(w in text for w in ["reject", "appeal", "grievance", "repudiat", "अस्वीकृत", "अपील"]):
         intent = "REJECTION_APPEAL"
+    elif any(
+        w in text
+        for w in [
+            "prepare", "draft", "evidence", "verify", "analyze my policy",
+            "claim draft", "दावा", "ड्राफ्ट", "दस्तावेज़", "जांच", "तैयार",
+        ]
+    ):
+        intent = "PREPARE_CLAIM"
     elif any(w in text for w in ["deadline", "remind", "track", "status", "समय", "तारीख", "मॉनिटर"]):
         intent = "MONITORING"
     elif any(w in text for w in ["policy", "clause", "cover", "exclusion", "पॉलिसी", "शर्त"]):

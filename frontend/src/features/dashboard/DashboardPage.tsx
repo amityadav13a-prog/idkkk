@@ -31,11 +31,19 @@ export function DashboardPage() {
     await qc.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
-  if (isLoading) return <p className="text-sm text-slate-600">Loading your farmer dashboard…</p>;
+  if (isLoading) {
+    return (
+      <p className="text-sm text-slate-600">
+        {language === "hi" ? "आपका किसान डैशबोर्ड लोड हो रहा है…" : "Loading your farmer dashboard…"}
+      </p>
+    );
+  }
   if (isError || !data) {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
-        Unable to load dashboard data. Verify backend is running locally.
+        {language === "hi"
+          ? "डैशबोर्ड डेटा लोड नहीं हो सका। कृपया जांचें कि बैकएंड सर्वर चल रहा है।"
+          : "Unable to load dashboard data. Verify backend is running locally."}
       </div>
     );
   }
@@ -172,7 +180,16 @@ export function DashboardPage() {
           <div className="divide-y divide-stone-100">
             {data.recent_claims.length === 0 ? (
               <div className="p-10 text-center text-sm text-slate-500">
-                No claims yet. Tap <strong>Report Loss</strong> to get started.
+                {language === "hi" ? (
+                  <>
+                    अभी कोई दावा दर्ज नहीं है। शुरू करने के लिए{" "}
+                    <strong>नया दावा</strong> बटन दबाएं।
+                  </>
+                ) : (
+                  <>
+                    No claims yet. Tap <strong>Report Loss</strong> to get started.
+                  </>
+                )}
               </div>
             ) : (
               data.recent_claims.map((claim) => (
@@ -194,7 +211,7 @@ export function DashboardPage() {
                         <ClaimStatusBadge status={claim.status} />
                         {claim.is_demo_data ? (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
-                            DEMO
+                            {language === "hi" ? "डेमो" : "DEMO"}
                           </span>
                         ) : null}
                       </div>
@@ -202,7 +219,9 @@ export function DashboardPage() {
                         {claim.crop_name} · {claim.damage_cause}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Loss date: {claim.damage_date || "Not set"} · Readiness = completeness only
+                        {language === "hi"
+                          ? `नुकसान की तारीख: ${claim.damage_date || "दर्ज नहीं"} · तैयारी स्कोर = केवल दस्तावेज़ पूर्णता`
+                          : `Loss date: ${claim.damage_date || "Not set"} · Readiness = completeness only`}
                       </p>
                     </div>
                   </div>
@@ -240,18 +259,23 @@ export function DashboardPage() {
                 <span>{language === "hi" ? "समय-सीमा रिमाइंडर" : "Upcoming Deadlines"}</span>
               </h2>
               <Link to="/app/tasks" className="text-xs font-bold text-brand-700 hover:underline">
-                All
+                {language === "hi" ? "सभी" : "All"}
               </Link>
             </div>
             {data.upcoming_reminders.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">No urgent reminders right now.</p>
+              <p className="mt-3 text-xs text-slate-500">
+                {language === "hi"
+                  ? "अभी कोई ज़रूरी रिमाइंडर नहीं है।"
+                  : "No urgent reminders right now."}
+              </p>
             ) : (
               <ul className="mt-3 space-y-2.5">
                 {data.upcoming_reminders.map((r) => (
                   <li key={r.id} className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs">
                     <p className="font-bold text-amber-950">{r.title}</p>
                     <p className="mt-0.5 text-amber-900">
-                      Due: <strong>{r.remind_at.slice(0, 10)}</strong> · {r.claim_reference}
+                      {language === "hi" ? "समय-सीमा:" : "Due:"}{" "}
+                      <strong>{r.remind_at.slice(0, 10)}</strong> · {r.claim_reference}
                     </p>
                   </li>
                 ))}
@@ -265,7 +289,9 @@ export function DashboardPage() {
             </h2>
             {data.open_tasks.length === 0 ? (
               <p className="mt-3 text-xs text-slate-500">
-                Open a claim and run AI agents to auto-build your task list.
+                {language === "hi"
+                  ? "किसी दावे को खोलें और AI एजेंट चलाएं ताकि कार्य सूची अपने आप बन सके।"
+                  : "Open a claim and run AI agents to auto-build your task list."}
               </p>
             ) : (
               <ul className="mt-3 space-y-2.5">

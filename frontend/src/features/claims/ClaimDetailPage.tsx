@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Bot,
+  Camera,
   CheckCircle2,
-  CloudRain,
   Copy,
   Download,
   ExternalLink,
@@ -20,23 +20,26 @@ import { useState, type ChangeEvent } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "@/app/AuthContext";
 import { ClaimStatusBadge, EvidenceStatusBadge, PriorityBadge } from "@/components/Badges";
+import { ReconciliationPanel } from "@/components/ReconciliationPanel";
 import {
   DeadlinePill,
   LifecycleStepper,
   ReadinessRing,
   ThreeQuestionsBanner,
 } from "@/components/VisualWidgets";
+import { WeatherChartCard } from "@/components/WeatherChartCard";
 import { claimApi } from "@/services/claimApi";
 import type { WeatherResult } from "@/types/domain";
 
-type TabId = "overview" | "documents" | "timeline" | "policy" | "agents" | "rejection";
+type TabId = "matrix" | "overview" | "documents" | "timeline" | "policy" | "agents" | "rejection";
 
 export function ClaimDetailPage() {
   const { claimId = "" } = useParams();
   const { language } = useAuth();
   const qc = useQueryClient();
 
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>("matrix");
+  const [photoResult, setPhotoResult] = useState<{ filename: string; model: string; observation: string; disclaimer: string } | null>(null);
   const [objective, setObjective] = useState(
     language === "hi"
       ? "मेरी फसल के नुकसान के लिए दस्तावेज़ जांचें और बीमा दावा ड्राफ्ट तैयार करें।"
@@ -219,13 +222,17 @@ export function ClaimDetailPage() {
     return <p className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Claim not found or access denied.</p>;
   }
 
-  const { claim, farm, policy, documents, evidence_items, tasks, intelligence, scheme_guide, timeline, intimation_letter } = data;
+  const { claim, farm, policy, documents, evidence_items, tasks, intelligence, scheme_guide, timeline, intimation_letter, reconciliation } = data;
   const deadlineBadgeText = intelligence.deadline.deadline_date
     ? `${intelligence.deadline.urgency || "DEADLINE"}: ${intelligence.deadline.deadline_date}`
     : "Verify policy deadline";
 
   const tabs: Array<{ id: TabId; label: string }> = [
-    { id: "overview", label: language === "hi" ? "सारांश व आधिकारिक मार्ग" : "Overview & Official Guide" },
+    {
+      id: "matrix",
+      label: `Verify & Portal Sheet (${reconciliation.mismatch_count > 0 ? `${reconciliation.mismatch_count} Alert` : `${reconciliation.match_count} Match`})`,
+    },
+    { id: "overview", label: language === "hi" ? "सारांश व आधिकारिक मार्ग" : "Overview & Guide" },
     { id: "documents", label: `${language === "hi" ? "दस्तावेज़ अपलोड" : "Upload & Evidence"} (${documents.length})` },
     { id: "timeline", label: `${language === "hi" ? "टाइमलाइन व मौसम" : "Timeline & Weather"}` },
     { id: "policy", label: language === "hi" ? "पॉलिसी व समय-सीमा" : "Policy & Deadlines" },
@@ -304,24 +311,61 @@ export function ClaimDetailPage() {
       <ThreeQuestionsBanner
         language={language}
         whatToDo={
-          language === "hi"
-            ? scheme_guide.summary_hi
-            : `${scheme_guide.name}: Follow the official intimation checklist before the policy deadline.`
+          claim.status === "SUBMITTED" || claim.status === "UNDER_REVIEW"
+            ? language === "hi"
+              ? "आपका दावा दर्ज हो गया है! अब सर्वे निरीक्षण और बीमा कंपनी के अपडेट को ट्रैक करें।"
+              : "Claim marked Submitted! Keep your PDF report & official docket safe and track the field survey / insurer review."
+            : language === "hi"
+              ? scheme_guide.summary_hi
+              : `${scheme_guide.name}: Follow the official intimation checklist before the policy deadline.`
         }
         missingText={
           intelligence.gaps.missing_count > 0
             ? `${intelligence.gaps.missing_count} missing requirement(s): ${intelligence.gaps.missing_items.slice(0, 2).map((m) => m.label).join(", ")}`
-            : "All baseline documents present! Ready for farmer review."
+            : "All 6 baseline documents uploaded & checked!"
         }
         nextActionText={
-          intelligence.gaps.missing_count > 0
-            ? "Upload Missing Evidence"
-            : claim.status === "APPROVED_BY_FARMER"
-              ? "Record Submission Ref"
-              : "Review & Approve Draft"
+          claim.status === "SUBMITTED" || claim.status === "UNDER_REVIEW"
+            ? "Download Final PDF Report"
+            : intelligence.gaps.missing_count > 0
+              ? "Upload Missing Evidence"
+              : claim.status === "APPROVED_BY_FARMER"
+                ? "Record Submission Ref"
+                : "Review & Approve Draft"
         }
-        onNextAction={() => setTab(intelligence.gaps.missing_count > 0 ? "documents" : "overview")}
+        onNextAction={() => {
+          if (claim.status === "SUBMITTED" || claim.status === "UNDER_REVIEW") {
+            void claimApi.downloadReportPdf(claim.id, claim.claim_reference);
+          } else {
+            setTab(intelligence.gaps.missing_count > 0 ? "documents" : "overview");
+          }
+        }}
       />
+
+      {claim.status === "SUBMITTED" || claim.status === "UNDER_REVIEW" ? (
+        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950">
+          <p className="font-bold">
+            {language === "hi"
+              ? "अब आगे क्या करना है? (Submitted के बाद के 3 कदम)"
+              : "What happens after uploading & submitting?"}
+          </p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-emerald-900">
+            <li>
+              <strong>Download your PDF Readiness Report</strong> (top right button) and keep it ready for the field surveyor.
+            </li>
+            <li>
+              Verify your <strong>real official docket number</strong> on{" "}
+              <a href={scheme_guide.official_portal} target="_blank" rel="noreferrer" className="underline">
+                {scheme_guide.official_portal}
+              </a>{" "}
+              or call Helpline <strong>{scheme_guide.helpline}</strong> (ClaimSaathi does not auto-submit to government portals).
+            </li>
+            <li>
+              Save follow-up notes below after calling/visiting your bank or surveyor. If a claim is ever rejected, open the <strong>Rejection & Appeal</strong> tab.
+            </li>
+          </ol>
+        </div>
+      ) : null}
 
       {/* Orchestrator Command Bar */}
       <div className="card-elevated flex flex-col gap-3 bg-gradient-to-r from-brand-50 to-white p-4 lg:flex-row lg:items-center">
@@ -378,6 +422,9 @@ export function ClaimDetailPage() {
           </button>
         ))}
       </div>
+
+      {/* TAB 0: Cross-Document Verification Matrix & Portal Copy-Paste Cheat-Sheet */}
+      {tab === "matrix" ? <ReconciliationPanel reconciliation={reconciliation} /> : null}
 
       {/* TAB 1: Overview & Official Guide */}
       {tab === "overview" ? (
@@ -608,20 +655,66 @@ export function ClaimDetailPage() {
                     </td>
                     <td className="px-4 py-3 text-xs">{d.extraction_confidence != null ? `${Math.round(d.extraction_confidence * 100)}%` : "—"}</td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        aria-label={`Delete ${d.original_filename}`}
-                        onClick={() => void claimApi.deleteDocument(d.id).then(() => refreshAll())}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        {d.mime_type.startsWith("image/") ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setBusy(true);
+                              setNotice(null);
+                              void claimApi
+                                .analyzePhoto(d.id)
+                                .then((res) => {
+                                  setPhotoResult(res);
+                                  setNotice({ tone: "ok", text: `Gemini Vision analyzed ${res.filename}.` });
+                                  return refreshAll();
+                                })
+                                .catch((err: unknown) => {
+                                  const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+                                  setNotice({ tone: "err", text: msg || "Photo AI analysis failed." });
+                                })
+                                .finally(() => setBusy(false));
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-800 hover:bg-brand-100"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            <span>AI Inspect</span>
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          aria-label={`Delete ${d.original_filename}`}
+                          onClick={() => void claimApi.deleteDocument(d.id).then(() => refreshAll())}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
+          {photoResult ? (
+            <section className="card-elevated border-l-4 border-l-brand-700 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                  <Camera className="h-5 w-5 text-brand-700" />
+                  <span>Gemini Vision Observation — {photoResult.filename}</span>
+                </h2>
+                <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-800">
+                  {photoResult.model}
+                </span>
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-slate-800">
+                {photoResult.observation}
+              </p>
+              <p className="mt-2 text-[11px] italic text-amber-800">{photoResult.disclaimer}</p>
+            </section>
+          ) : null}
 
           <section className="card-elevated p-5">
             <h2 className="text-base font-bold text-slate-900">Evidence Gap Checklist</h2>
@@ -669,33 +762,14 @@ export function ClaimDetailPage() {
           </section>
 
           <div className="space-y-5">
-            <section className="card-elevated p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                  <CloudRain className="h-5 w-5 text-sky-700" />
-                  Weather Check
-                </h2>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void claimApi.checkWeather(claimId).then(setWeather)}
-                  className="rounded-xl bg-sky-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-800"
-                >
-                  Check Open-Meteo
-                </button>
-              </div>
-              {weather ? (
-                <div className="mt-3 rounded-xl bg-sky-50 p-3.5 text-xs text-sky-950">
-                  <p className="font-bold">{weather.status}</p>
-                  <p className="mt-1">{weather.summary}</p>
-                  <p className="mt-2 italic text-sky-800">{weather.disclaimer}</p>
-                </div>
-              ) : (
-                <p className="mt-2 text-xs text-slate-500">
-                  Retrieve historical district weather to contextualize your reported event (never definitive proof of field damage).
-                </p>
-              )}
-            </section>
+            <WeatherChartCard
+              weather={weather}
+              busy={busy}
+              onFetch={() => {
+                setBusy(true);
+                void claimApi.checkWeather(claimId).then(setWeather).finally(() => setBusy(false));
+              }}
+            />
 
             <section className="card-elevated p-5">
               <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">

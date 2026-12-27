@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bot, Mic, MicOff, Send, Sparkles, Volume2 } from "lucide-react";
+import { Bot, Mic, MicOff, Send, Sparkles, Square, Volume2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/app/AuthContext";
@@ -128,23 +128,39 @@ export function AssistantPage() {
               {language === "hi" ? "ClaimSaathi AI सहायक" : "ClaimSaathi AI Assistant"}
             </h1>
             <p className="text-xs text-emerald-100/85">
-              Persistent history · Gemini + 7-Agent Orchestrator · Voice Ready
+              {language === "hi"
+                ? "सुरक्षित चैट हिस्ट्री · Gemini + 7-एजेंट AI · आवाज़ सुविधा"
+                : "Persistent history · Gemini + 7-Agent Orchestrator · Voice Ready"}
             </p>
           </div>
         </div>
 
-        <select
-          value={selectedClaimId}
-          onChange={(e) => setSelectedClaimId(e.target.value)}
-          className="rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none"
-        >
-          <option value="" className="text-slate-900">Auto-link latest claim</option>
-          {claims.map((c) => (
-            <option key={c.id} value={c.id} className="text-slate-900">
-              {c.claim_reference} — {c.crop_name}
+        <div className="flex items-center gap-2">
+          {voice.speakingId ? (
+            <button
+              type="button"
+              onClick={voice.stopSpeaking}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-red-700"
+            >
+              <Square className="h-3 w-3 fill-current" />
+              <span>{language === "hi" ? "आवाज़ रोकें" : "Stop Audio"}</span>
+            </button>
+          ) : null}
+          <select
+            value={selectedClaimId}
+            onChange={(e) => setSelectedClaimId(e.target.value)}
+            className="rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none"
+          >
+            <option value="" className="text-slate-900">
+              {language === "hi" ? "नवीनतम दावा अपने आप जोड़ें" : "Auto-link latest claim"}
             </option>
-          ))}
-        </select>
+            {claims.map((c) => (
+              <option key={c.id} value={c.id} className="text-slate-900">
+                {c.claim_reference} — {c.crop_name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Quick Chips */}
@@ -177,16 +193,30 @@ export function AssistantPage() {
               {m.role === "assistant" ? (
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
                   {m.meta ? <span className="font-semibold text-brand-800">{m.meta}</span> : null}
-                  <button
-                    type="button"
-                    onClick={() => voice.speak(m.text)}
-                    className="inline-flex items-center gap-1 font-bold text-slate-700 hover:text-brand-800"
-                  >
-                    <Volume2 className="h-3.5 w-3.5" /> Read aloud
-                  </button>
+                  {voice.isTtsSupported ? (
+                    voice.speakingId === `msg-${idx}` ? (
+                      <button
+                        type="button"
+                        onClick={voice.stopSpeaking}
+                        className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 font-bold text-red-700 hover:bg-red-200"
+                      >
+                        <Square className="h-3 w-3 fill-current" />
+                        <span>{language === "hi" ? "रोकें" : "Stop"}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => voice.speak(m.text, `msg-${idx}`)}
+                        className="inline-flex items-center gap-1 font-bold text-slate-700 hover:text-brand-800"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                        <span>{language === "hi" ? "बोलकर सुनें" : "Read aloud"}</span>
+                      </button>
+                    )
+                  ) : null}
                   {m.claimId ? (
                     <Link to={`/app/claims/${m.claimId}`} className="font-bold text-brand-700 hover:underline">
-                      View Agent Timeline →
+                      {language === "hi" ? "एजेंट टाइमलाइन देखें →" : "View Agent Timeline →"}
                     </Link>
                   ) : null}
                 </div>
@@ -196,7 +226,9 @@ export function AssistantPage() {
         ))}
         {sending ? (
           <p className="text-xs font-semibold text-brand-700">
-            Running ClaimSaathi AI agents & Gemini…
+            {language === "hi"
+              ? "ClaimSaathi AI एजेंट्स और Gemini जवाब तैयार कर रहे हैं…"
+              : "Running ClaimSaathi AI agents & Gemini…"}
           </p>
         ) : null}
       </div>
@@ -232,7 +264,7 @@ export function AssistantPage() {
           className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-50"
         >
           <Send className="h-4 w-4" />
-          <span className="hidden sm:inline">Send</span>
+          <span className="hidden sm:inline">{language === "hi" ? "भेजें" : "Send"}</span>
         </button>
       </form>
     </div>

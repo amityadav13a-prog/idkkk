@@ -145,6 +145,16 @@ export const claimApi = {
   async deleteDocument(id: string) {
     await apiClient.delete(`/documents/${id}`);
   },
+  async analyzePhoto(id: string) {
+    const res = await apiClient.post<{
+      document_id: string;
+      filename: string;
+      model: string;
+      observation: string;
+      disclaimer: string;
+    }>(`/documents/${id}/analyze-photo`);
+    return res.data;
+  },
 
   // Multi-agent & Intelligence
   async runAgentWorkflow(claimId: string, objective: string) {

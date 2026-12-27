@@ -15,6 +15,7 @@ def build_claim_readiness_pdf(
     guide: dict[str, Any],
     timeline: list[dict[str, Any]],
     intimation_letter: str,
+    reconciliation: dict[str, Any] | None = None,
 ) -> bytes:
     """Render a clean multi-page Claim Readiness Report PDF in memory."""
     import pymupdf
@@ -133,14 +134,24 @@ def build_claim_readiness_pdf(
         draw_wrapped("No documents uploaded yet.", indent=8)
     y += 6
 
-    # 6. Chronological Evidence Timeline
-    draw_heading(f"6. Chronological Timeline ({len(timeline)} events)")
+    # 6. Cross-Document Reconciliation Matrix (Reject-Prevention Audit)
+    if reconciliation and reconciliation.get("rows"):
+        draw_heading(
+            f"6. Cross-Document Verification ({reconciliation['match_count']} Match / {reconciliation['mismatch_count']} Mismatch / {reconciliation['warning_count']} Warning)"
+        )
+        for row in reconciliation["rows"]:
+            col = (0.65, 0.1, 0.1) if row["status"] == "MISMATCH" else (0.55, 0.30, 0.05) if row["status"] == "WARNING" else (0.06, 0.36, 0.23) if row["status"] == "MATCH" else (0.3, 0.35, 0.4)
+            draw_wrapped(f"[{row['status']}] {row['field']}: {row['note']}", fontsize=8.6, color=col, indent=6)
+        y += 6
+
+    # 7. Chronological Evidence Timeline
+    draw_heading(f"7. Chronological Timeline ({len(timeline)} events)")
     for ev in timeline[:16]:
         draw_wrapped(f"{str(ev.get('timestamp', ''))[:16]}  |  [{ev.get('category')}] {ev.get('title')} — {ev.get('detail') or ''}", fontsize=8.4, indent=6)
     y += 6
 
-    # 7. Draft Intimation Letter
-    draw_heading("7. Draft Crop-Loss Intimation Letter")
+    # 8. Draft Intimation Letter
+    draw_heading("8. Draft Crop-Loss Intimation Letter")
     draw_wrapped(intimation_letter, fontsize=8.4, indent=4)
 
     # Footer on every page

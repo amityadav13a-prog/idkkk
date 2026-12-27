@@ -24,13 +24,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.log_level)
     init_db(settings.db_path)
     settings.upload_path.mkdir(parents=True, exist_ok=True)
-    seed_demo_data(settings.db_path, settings.upload_path)
+    if settings.allow_demo_login:
+        seed_demo_data(settings.db_path, settings.upload_path)
     logger.info(
-        "Started %s v%s (env=%s, gemini_configured=%s, local_only=True)",
+        "Started %s v%s (env=%s, gemini_configured=%s, demo_enabled=%s, local_only=True)",
         settings.app_name,
         settings.app_version,
         settings.app_env,
         settings.gemini_configured,
+        settings.allow_demo_login,
     )
     yield
     logger.info("Shutting down %s", settings.app_name)
